@@ -1,65 +1,380 @@
-import Image from "next/image";
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import quests from "../data/quests.json";
+import { supabase } from "../lib/supabase";
+import { Quest, calculatePlayerStats, getQuestScore } from "../lib/scoring";
+import {
+  Competition,
+  Player,
+  LeaderboardPlayer,
+  createCompetitionRecord,
+  getCompetitionByCode,
+  getCompetitionById,
+  createPlayerRecord,
+  getPlayerById,
+  getPlayerQuestIds,
+  getLeaderboardPlayers,
+  addCompletedQuest,
+  removeCompletedQuest,
+} from "../lib/database";
+import { HomeScreen } from "../components/HomeScreen";
+import { CreateCompetitionScreen } from "../components/CreateCompetitionScreen";
+import { JoinCompetitionScreen } from "../components/JoinCompetitionScreen";
+import { CompetitionHeader } from "../components/CompetitionHeader";
+import { ScoreCards } from "../components/ScoreCards";
+import { Leaderboard } from "../components/Leaderboard";
+import { QuestList } from "../components/QuestList";
+
+type SortMode = "alphabetical" | "score-high" | "score-low";
+type QuestFilter = "all" | "completed" | "incomplete";
+type Screen = "home" | "create" | "join" | "competition";
+
+const SESSION_KEY = "osrsQuestCompSession";
+
+function generateCompetitionCode() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "";
+
+  for (let i = 0; i < 6; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)];
+  }
+
+  return code;
+}
+
+function getCountdown(endAt: string) {
+  const diff = new Date(endAt).getTime() - Date.now();
+
+  if (diff <= 0) return "Competition ended";
+
+  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+  const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+  const minutes = Math.floor((diff / (1000 * 60)) % 60);
+
+  return `${days}d ${hours}h ${minutes}m remaining`;
+}
 
 export default function Home() {
+  const questList = quests as Quest[];
+
+  const [screen, setScreen] = useState<Screen>("home");
+  const [competition, setCompetition] = useState<Competition | null>(null);
+  const [player, setPlayer] = useState<Player | null>(null);
+  const [completedIds, setCompletedIds] = useState<number[]>([]);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardPlayer[]>([]);
+  const [sortMode, setSortMode] = useState<SortMode>("alphabetical");
+  const [questFilter, setQuestFilter] = useState<QuestFilter>("all");
+  const [countdown, setCountdown] = useState("");
+  const [createName, setCreateName] = useState("");
+  const [createStart, setCreateStart] = useState("");
+  const [createEnd, setCreateEnd] = useState("");
+  const [joinCode, setJoinCode] = useState("");
+  const [joinName, setJoinName] = useState("");
+  const [message, setMessage] = useState("");
+
+  async function loadPlayerQuestIds(playerId: string) {
+    const { data, error } = await getPlayerQuestIds(playerId);
+
+    if (error) {
+      setMessage(error.message);
+      return [];
+    }
+
+    return data;
+  }
+
+  async function loadLeaderboard(competitionId: string) {
+    const { data, error } = await getLeaderboardPlayers(competitionId);
+
+    if (error) {
+      setMessage(error);
+      return;
+    }
+
+    setLeaderboard(data);
+  }
+
+  async function restoreSession() {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return;
+
+    const session = JSON.parse(raw) as {
+      competitionId: string;
+      playerId: string;
+    };
+
+    const { data: comp } = await getCompetitionById(session.competitionId);
+    const { data: savedPlayer } = await getPlayerById(session.playerId);
+
+    if (!comp || !savedPlayer) {
+      localStorage.removeItem(SESSION_KEY);
+      return;
+    }
+
+    setCompetition(comp);
+    setPlayer(savedPlayer);
+    setCompletedIds(await loadPlayerQuestIds(savedPlayer.id));
+    await loadLeaderboard(comp.id);
+    setScreen("competition");
+  }
+
+  useEffect(() => {
+    restoreSession();
+  }, []);
+
+  useEffect(() => {
+    if (!competition) return;
+
+    setCountdown(getCountdown(competition.end_at));
+
+    const interval = setInterval(() => {
+      setCountdown(getCountdown(competition.end_at));
+    }, 60000);
+
+    return () => clearInterval(interval);
+  }, [competition]);
+
+  useEffect(() => {
+    if (!competition) return;
+
+    const channel = supabase
+      .channel(`competition-${competition.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "players" },
+        () => loadLeaderboard(competition.id)
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "player_quests" },
+        async () => {
+          await loadLeaderboard(competition.id);
+
+          if (player) {
+            setCompletedIds(await loadPlayerQuestIds(player.id));
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [competition, player]);
+
+  async function createCompetition() {
+    setMessage("");
+
+    if (!createName || !createStart || !createEnd) {
+      setMessage("Fill out all create fields.");
+      return;
+    }
+
+    const code = generateCompetitionCode();
+
+    const { data, error } = await createCompetitionRecord({
+      name: createName.trim(),
+      code,
+      startAt: new Date(createStart).toISOString(),
+      endAt: new Date(createEnd).toISOString(),
+    });
+
+    if (error) {
+      setMessage(error.message);
+      return;
+    }
+
+    setCompetition(data);
+    setScreen("join");
+    setJoinCode(code);
+    setMessage(`Competition created. Share code: ${code}`);
+  }
+
+  async function joinCompetition() {
+    setMessage("");
+
+    const code = joinCode.trim().toUpperCase();
+    const displayName = joinName.trim();
+
+    if (!code || !displayName) {
+      setMessage("Enter a competition code and player name.");
+      return;
+    }
+
+    const { data: comp } = await getCompetitionByCode(code);
+
+    if (!comp) {
+      setMessage("Competition not found.");
+      return;
+    }
+
+    const { data: newPlayer, error } = await createPlayerRecord({
+      competitionId: comp.id,
+      displayName,
+    });
+
+    if (error) {
+      setMessage(error.message);
+      return;
+    }
+
+    localStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({
+        competitionId: comp.id,
+        playerId: newPlayer.id,
+      })
+    );
+
+    setCompetition(comp);
+    setPlayer(newPlayer);
+    setCompletedIds(await loadPlayerQuestIds(newPlayer.id));
+    await loadLeaderboard(comp.id);
+    setScreen("competition");
+  }
+
+  async function toggleQuest(id: number) {
+    if (!player || !competition) return;
+
+    if (new Date(competition.end_at).getTime() <= Date.now()) {
+      setMessage("This competition has ended. Scores are locked.");
+      return;
+    }
+
+    const alreadyCompleted = completedIds.includes(id);
+
+    if (alreadyCompleted) {
+      await removeCompletedQuest({
+        playerId: player.id,
+        questId: id,
+      });
+
+      setCompletedIds((current) => current.filter((questId) => questId !== id));
+    } else {
+      await addCompletedQuest({
+        playerId: player.id,
+        questId: id,
+      });
+
+      setCompletedIds((current) => [...current, id]);
+    }
+
+    await loadLeaderboard(competition.id);
+  }
+
+  function leaveCompetition() {
+    localStorage.removeItem(SESSION_KEY);
+    setCompetition(null);
+    setPlayer(null);
+    setCompletedIds([]);
+    setLeaderboard([]);
+    setScreen("home");
+  }
+
+  const competitionEnded = competition
+    ? new Date(competition.end_at).getTime() <= Date.now()
+    : false;
+
+  const filteredAndSortedQuests = useMemo(() => {
+    let copy = [...questList];
+
+    if (questFilter === "completed") {
+      copy = copy.filter((quest) => completedIds.includes(quest.id));
+    }
+
+    if (questFilter === "incomplete") {
+      copy = copy.filter((quest) => !completedIds.includes(quest.id));
+    }
+
+    if (sortMode === "alphabetical") {
+      return copy.sort((a, b) => a.name.localeCompare(b.name));
+    }
+
+    if (sortMode === "score-high") {
+      return copy.sort((a, b) => getQuestScore(b) - getQuestScore(a));
+    }
+
+    return copy.sort((a, b) => getQuestScore(a) - getQuestScore(b));
+  }, [questList, completedIds, questFilter, sortMode]);
+
+  const stats = calculatePlayerStats(questList, completedIds);
+
+  const sortedLeaderboard = leaderboard
+    .map((p) => ({
+      ...p,
+      stats: calculatePlayerStats(questList, p.completedQuestIds),
+    }))
+    .sort((a, b) => b.stats.score - a.stats.score);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <main className="min-h-screen bg-zinc-950 text-zinc-100 p-8">
+      <h1 className="text-4xl font-bold mb-2">OSRS Quest Competition</h1>
+      <p className="text-zinc-400 mb-8">Clan quest competition tracker.</p>
+
+      {message && (
+        <div className="mb-6 rounded border border-yellow-700 bg-yellow-950/40 p-4">
+          {message}
+        </div>
+      )}
+
+      {screen === "home" && (
+        <HomeScreen
+          onCreate={() => setScreen("create")}
+          onJoin={() => setScreen("join")}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      )}
+
+      {screen === "create" && (
+        <CreateCompetitionScreen
+          createName={createName}
+          createStart={createStart}
+          createEnd={createEnd}
+          setCreateName={setCreateName}
+          setCreateStart={setCreateStart}
+          setCreateEnd={setCreateEnd}
+          onCreate={createCompetition}
+          onBack={() => setScreen("home")}
+        />
+      )}
+
+      {screen === "join" && (
+        <JoinCompetitionScreen
+          joinCode={joinCode}
+          joinName={joinName}
+          setJoinCode={setJoinCode}
+          setJoinName={setJoinName}
+          onJoin={joinCompetition}
+          onBack={() => setScreen("home")}
+        />
+      )}
+
+      {screen === "competition" && competition && player && (
+        <>
+          <CompetitionHeader
+            competition={competition}
+            player={player}
+            countdown={countdown}
+            competitionEnded={competitionEnded}
+            onLeave={leaveCompetition}
+          />
+
+          <ScoreCards stats={stats} questDatabaseCount={questList.length} />
+
+          <Leaderboard leaderboard={sortedLeaderboard} />
+
+          <QuestList
+            quests={filteredAndSortedQuests}
+            completedIds={completedIds}
+            sortMode={sortMode}
+            questFilter={questFilter}
+            competitionEnded={competitionEnded}
+            setSortMode={setSortMode}
+            setQuestFilter={setQuestFilter}
+            onToggleQuest={toggleQuest}
+          />
+        </>
+      )}
+    </main>
   );
 }

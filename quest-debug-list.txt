@@ -1,0 +1,191 @@
+1. F - The Ides of Milk
+2. F - Learning the Ropes
+3. F - Below Ice Mountain
+4. F - X Marks the Spot
+5. F - The Corsair Curse
+6. F - Misthalin Mystery
+7. F - Rune Mysteries
+8. F - Dragon Slayer I
+9. F - Pirate's Treasure
+10. F - Goblin Diplomacy
+11. F - The Knight's Sword
+12. F - Witch's Potion
+13. F - Black Knights' Fortress
+14. F - Doric's Quest
+15. F - Prince Ali Rescue
+16. F - Imp Catcher
+17. F - Vampyre Slayer
+18. F - Ernest the Chicken
+19. F - The Restless Ghost
+20. F - Sheep Shearer
+21. F - Shield of Arrav
+22. F - Demon Slayer
+23. F - Romeo & Juliet
+24. F - Cook's Assistant
+25. M - Druidic Ritual
+26. M - Lost City
+27. M - Witch's House
+28. M - Merlin's Crystal
+29. M - Heroes' Quest
+30. M - Scorpion Catcher
+31. M - Family Crest
+32. M - Fishing Contest
+33. M - Tribal Totem
+34. M - Monk's Friend
+35. M - Temple of Ikov
+36. M - Clock Tower
+37. M - Holy Grail
+38. M - Tree Gnome Village
+39. M - Fight Arena
+40. M - Hazeel Cult
+41. M - Sheep Herder
+42. M - Plague City
+43. M - Sea Slug
+44. M - Waterfall Quest
+45. M - Jungle Potion
+46. M - The Grand Tree
+47. M - Underground Pass
+48. M - Observatory Quest
+49. M - The Tourist Trap
+50. M - Watchtower
+51. M - Dwarf Cannon
+52. M - Murder Mystery
+53. M - The Dig Site
+54. M - Gertrude's Cat
+55. M - Legends' Quest
+56. M - Death Plateau
+57. M - Eadgar's Ruse
+58. M - Big Chompy Bird Hunting
+59. M - Elemental Workshop I
+60. M - Nature Spirit
+61. M - Priest in Peril
+62. M - Regicide
+63. M - Tai Bwo Wannai Trio
+64. M - Troll Stronghold
+65. M - Shades of Mort'ton
+66. M - The Fremennik Trials
+67. M - Horror from the Deep
+68. M - Throne of Miscellania
+69. M - Monkey Madness I
+70. M - Haunted Mine
+71. M - Troll Romance
+72. M - In Search of the Myreque
+73. M - Creature of Fenkenstrain
+74. M - Roving Elves
+75. M - Ghosts Ahoy
+76. M - One Small Favour
+77. M - Mountain Daughter
+78. M - Between a Rock...
+79. M - The Feud
+80. M - The Golem
+81. M - Desert Treasure I
+82. M - Icthlarin's Little Helper
+83. M - Tears of Guthix
+84. M - The Lost Tribe
+85. M - The Giant Dwarf
+86. M - Recruitment Drive
+87. M - Mourning's End Part I
+88. M - Forgettable Tale...
+89. M - Garden of Tranquillity
+90. M - A Tail of Two Cats
+91. M - Wanted!
+92. M - Mourning's End Part II
+93. M - Rum Deal
+94. M - Shadow of the Storm
+95. M - Making History
+96. M - Ratcatchers
+97. M - Spirits of the Elid
+98. M - Devious Minds
+99. M - The Hand in the Sand
+100. M - Enakhra's Lament
+101. M - Cabin Fever
+102. M - Fairytale I - Growing Pains
+103. M - Recipe for Disaster
+104. M - In Aid of the Myreque
+105. M - A Soul's Bane
+106. M - Rag and Bone Man I
+107. M - Swan Song
+108. M - Royal Trouble
+109. M - Death to the Dorgeshuun
+110. M - Fairytale II - Cure a Queen
+111. M - Lunar Diplomacy
+112. M - The Eyes of Glouphrie
+113. M - Darkness of Hallowvale
+114. M - The Slug Menace
+115. M - Elemental Workshop II
+116. M - My Arm's Big Adventure
+117. M - Enlightened Journey
+118. M - Eagles' Peak
+119. M - Animal Magnetism
+120. M - Contact!
+121. M - Cold War
+122. M - The Fremennik Isles
+123. M - The Great Brain Robbery
+124. M - What Lies Below
+125. M - Olaf's Quest
+126. M - Another Slice of H.A.M.
+127. M - Dream Mentor
+128. M - Grim Tales
+129. M - King's Ransom
+130. M - Shilo Village
+131. M - Biohazard
+132. M - Tower of Life
+133. M - Rag and Bone Man II
+134. M - Land of the Goblins
+135. M - While Guthix Sleeps
+136. M - Zogre Flesh Eaters
+137. M - Monkey Madness II
+138. M - Client of Kourend
+139. M - The Queen of Thieves
+140. M - Bone Voyage
+141. M - Dragon Slayer II
+142. M - The Depths of Despair
+143. M - Recipe for Disaster/Another Cook's Quest
+144. M - Recipe for Disaster/Freeing the Goblin generals
+145. M - Recipe for Disaster/Freeing the Mountain Dwarf
+146. M - Recipe for Disaster/Freeing Evil Dave
+147. M - Recipe for Disaster/Freeing Pirate Pete
+148. M - Recipe for Disaster/Freeing the Lumbridge Guide
+149. M - Recipe for Disaster/Freeing Sir Amik Varze
+150. M - Recipe for Disaster/Freeing King Awowogei
+151. M - Recipe for Disaster/Freeing Skrach Uglogwee
+152. M - A Taste of Hope
+153. M - Tale of the Righteous
+154. M - Making Friends with My Arm
+155. M - Recipe for Disaster/Defeating the Culinaromancer
+156. M - Song of the Elves
+157. M - The Ascent of Arceuus
+158. M - The Forsaken Tower
+159. M - The Fremennik Exiles
+160. M - The Curse of Arrav
+161. M - Defender of Varrock
+162. M - Sins of the Father
+163. M - A Kingdom Divided
+164. M - A Porcine of Interest
+165. M - Getting Ahead
+166. M - A Night at the Theatre
+167. M - Beneath Cursed Sands
+168. M - Temple of the Eye
+169. M - The Path of Glouphrie
+170. M - Sleeping Giants
+171. M - The Garden of Death
+172. M - Desert Treasure II - The Fallen Empire
+173. M - Secrets of the North
+174. M - Children of the Sun
+175. M - Perilous Moons
+176. M - The Ribbiting Tale of a Lily Pad Labour Dispute
+177. M - Twilight's Promise
+178. M - At First Light
+179. M - The Heart of Darkness
+180. M - Death on the Isle
+181. M - Meat and Greet
+182. M - Ethically Acquired Antiquities
+183. M - The Blood Moon Rises
+184. M - The Final Dawn
+185. M - Pandemonium
+186. M - Prying Times
+187. M - Current Affairs
+188. M - Troubled Tortugans
+189. M - The Red Reef
+190. M - Shadows of Custodia
+191. M - Scrambled!
