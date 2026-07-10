@@ -14,6 +14,7 @@ import {
   createPlayerRecord,
   getPlayerById,
   getPlayerQuestIds,
+  getPlayerBaselineFinishedQuestIds,
   getLeaderboardPlayers,
   addCompletedQuest,
   removeCompletedQuest,
@@ -46,7 +47,9 @@ function generateCompetitionCode() {
 function getCountdown(endAt: string) {
   const diff = new Date(endAt).getTime() - Date.now();
 
-  if (diff <= 0) return "Competition ended";
+  if (diff <= 0) {
+    return "Competition ended";
+  }
 
   const days = Math.floor(diff / (1000 * 60 * 60 * 24));
   const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
@@ -61,7 +64,13 @@ export default function Home() {
   const [screen, setScreen] = useState<Screen>("home");
   const [competition, setCompetition] = useState<Competition | null>(null);
   const [player, setPlayer] = useState<Player | null>(null);
+
+  // Quests completed during the competition.
   const [completedIds, setCompletedIds] = useState<number[]>([]);
+
+  // Quests that were already finished when the plugin baseline was created.
+  const [baselineFinishedIds, setBaselineFinishedIds] = useState<number[]>([]);
+
   const [leaderboard, setLeaderboard] = useState<LeaderboardPlayer[]>([]);
   const [sortMode, setSortMode] = useState<SortMode>("alphabetical");
   const [questFilter, setQuestFilter] = useState<QuestFilter>("all");
@@ -84,6 +93,18 @@ export default function Home() {
     return data;
   }
 
+  async function loadBaselineFinishedQuestIds(playerId: string) {
+    const { data, error } =
+      await getPlayerBaselineFinishedQuestIds(playerId);
+
+    if (error) {
+      setMessage(error.message);
+      return [];
+    }
+
+    return data;
+  }
+
   async function loadLeaderboard(competitionId: string) {
     const { data, error } = await getLeaderboardPlayers(competitionId);
 
@@ -97,7 +118,10 @@ export default function Home() {
 
   async function restoreSession() {
     const raw = localStorage.getItem(SESSION_KEY);
-    if (!raw) return;
+
+    if (!raw) {
+      return;
+    }
 
     const session = JSON.parse(raw) as {
       competitionId: string;
@@ -114,7 +138,15 @@ export default function Home() {
 
     setCompetition(comp);
     setPlayer(savedPlayer);
-    setCompletedIds(await loadPlayerQuestIds(savedPlayer.id));
+
+    setCompletedIds(
+      await loadPlayerQuestIds(savedPlayer.id)
+    );
+
+    setBaselineFinishedIds(
+      await loadBaselineFinishedQuestIds(savedPlayer.id)
+    );
+
     await loadLeaderboard(comp.id);
     setScreen("competition");
   }
@@ -124,7 +156,9 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (!competition) return;
+    if (!competition) {
+      return;
+    }
 
     setCountdown(getCountdown(competition.end_at));
 
@@ -136,24 +170,55 @@ export default function Home() {
   }, [competition]);
 
   useEffect(() => {
-    if (!competition) return;
+    if (!competition) {
+      return;
+    }
 
     const channel = supabase
       .channel(`competition-${competition.id}`)
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "players" },
+        {
+          event: "*",
+          schema: "public",
+          table: "players",
+        },
         () => loadLeaderboard(competition.id)
       )
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "player_quests" },
+        {
+          event: "*",
+          schema: "public",
+          table: "player_quest_baseline",
+        },
+        async () => {
+          if (!player) {
+            return;
+          }
+
+          setBaselineFinishedIds(
+            await loadBaselineFinishedQuestIds(player.id)
+          );
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "player_quests",
+        },
         async () => {
           await loadLeaderboard(competition.id);
 
-          if (player) {
-            setCompletedIds(await loadPlayerQuestIds(player.id));
+          if (!player) {
+            return;
           }
+
+          setCompletedIds(
+            await loadPlayerQuestIds(player.id)
+          );
         }
       )
       .subscribe();
@@ -229,13 +294,30 @@ export default function Home() {
 
     setCompetition(comp);
     setPlayer(newPlayer);
-    setCompletedIds(await loadPlayerQuestIds(newPlayer.id));
+
+    setCompletedIds(
+      await loadPlayerQuestIds(newPlayer.id)
+    );
+
+    setBaselineFinishedIds(
+      await loadBaselineFinishedQuestIds(newPlayer.id)
+    );
+
     await loadLeaderboard(comp.id);
     setScreen("competition");
   }
 
   async function toggleQuest(id: number) {
-    if (!player || !competition) return;
+    if (!player || !competition) {
+      return;
+    }
+
+    if (baselineFinishedIds.includes(id)) {
+      setMessage(
+        "That quest was already finished when your competition baseline was created."
+      );
+      return;
+    }
 
     if (new Date(competition.end_at).getTime() <= Date.now()) {
       setMessage("This competition has ended. Scores are locked.");
@@ -250,7 +332,9 @@ export default function Home() {
         questId: id,
       });
 
-      setCompletedIds((current) => current.filter((questId) => questId !== id));
+      setCompletedIds((current) =>
+        current.filter((questId) => questId !== id)
+      );
     } else {
       await addCompletedQuest({
         playerId: player.id,
@@ -265,9 +349,11 @@ export default function Home() {
 
   function leaveCompetition() {
     localStorage.removeItem(SESSION_KEY);
+
     setCompetition(null);
     setPlayer(null);
     setCompletedIds([]);
+    setBaselineFinishedIds([]);
     setLeaderboard([]);
     setScreen("home");
   }
@@ -277,40 +363,70 @@ export default function Home() {
     : false;
 
   const filteredAndSortedQuests = useMemo(() => {
-    let copy = [...questList];
+    // Remove quests that were already complete when the baseline was created.
+    let copy = questList.filter(
+      (quest) => !baselineFinishedIds.includes(quest.id)
+    );
 
     if (questFilter === "completed") {
-      copy = copy.filter((quest) => completedIds.includes(quest.id));
+      copy = copy.filter((quest) =>
+        completedIds.includes(quest.id)
+      );
     }
 
     if (questFilter === "incomplete") {
-      copy = copy.filter((quest) => !completedIds.includes(quest.id));
+      copy = copy.filter(
+        (quest) => !completedIds.includes(quest.id)
+      );
     }
 
     if (sortMode === "alphabetical") {
-      return copy.sort((a, b) => a.name.localeCompare(b.name));
+      return copy.sort((a, b) =>
+        a.name.localeCompare(b.name)
+      );
     }
 
     if (sortMode === "score-high") {
-      return copy.sort((a, b) => getQuestScore(b) - getQuestScore(a));
+      return copy.sort(
+        (a, b) => getQuestScore(b) - getQuestScore(a)
+      );
     }
 
-    return copy.sort((a, b) => getQuestScore(a) - getQuestScore(b));
-  }, [questList, completedIds, questFilter, sortMode]);
+    return copy.sort(
+      (a, b) => getQuestScore(a) - getQuestScore(b)
+    );
+  }, [
+    questList,
+    completedIds,
+    baselineFinishedIds,
+    questFilter,
+    sortMode,
+  ]);
 
-  const stats = calculatePlayerStats(questList, completedIds);
+  const stats = calculatePlayerStats(
+    questList,
+    completedIds
+  );
 
   const sortedLeaderboard = leaderboard
-    .map((p) => ({
-      ...p,
-      stats: calculatePlayerStats(questList, p.completedQuestIds),
+    .map((leaderboardPlayer) => ({
+      ...leaderboardPlayer,
+      stats: calculatePlayerStats(
+        questList,
+        leaderboardPlayer.completedQuestIds
+      ),
     }))
     .sort((a, b) => b.stats.score - a.stats.score);
 
   return (
     <main className="min-h-screen bg-zinc-950 text-zinc-100 p-8">
-      <h1 className="text-4xl font-bold mb-2">OSRS Quest Competition</h1>
-      <p className="text-zinc-400 mb-8">Clan quest competition tracker.</p>
+      <h1 className="text-4xl font-bold mb-2">
+        OSRS Quest Competition
+      </h1>
+
+      <p className="text-zinc-400 mb-8">
+        Clan quest competition tracker.
+      </p>
 
       {message && (
         <div className="mb-6 rounded border border-yellow-700 bg-yellow-950/40 p-4">
@@ -359,9 +475,14 @@ export default function Home() {
             onLeave={leaveCompetition}
           />
 
-          <ScoreCards stats={stats} questDatabaseCount={questList.length} />
+          <ScoreCards
+            stats={stats}
+            questDatabaseCount={questList.length}
+          />
 
-          <Leaderboard leaderboard={sortedLeaderboard} />
+          <Leaderboard
+            leaderboard={sortedLeaderboard}
+          />
 
           <QuestList
             quests={filteredAndSortedQuests}
